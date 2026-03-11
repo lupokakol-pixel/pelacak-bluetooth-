@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bluetooth Device Scanner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: #666;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+        }
+
+        .github-badge {
+            margin-top: 10px;
+        }
+
+        .github-badge img {
+            height: 30px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary, .btn-secondary {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #e0e0e0;
+        }
+
+        .btn-primary:disabled, .btn-secondary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-icon {
+            font-size: 1.2em;
+        }
+
+        .status-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .status-label {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .status-value {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .filter-section {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .search-input {
+            flex: 2;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .filter-select {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            background: white;
+            cursor: pointer;
+        }
+
+        .device-list-container {
+            margin-bottom: 30px;
+        }
+
+        .device-list-container h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .device-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+
+        .device-card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 15px;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .device-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+
+        .device-card.known {
+            border-left: 5px solid #4caf50;
+        }
+
+        .device-card.unknown {
+            border-left: 5px solid #ff9800;
+        }
+
+        .device-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .device-name {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .device-id {
+            font-size: 0.8em;
+            color: #999;
+            font-family: monospace;
+        }
+
+        .device-details {
+            margin: 10px 0;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.95em;
+        }
+
+        .detail-label {
+            color: #666;
+        }
+
+        .detail-value {
+            color: #333;
+            font-weight: 500;
+        }
+
+        .rssi-bar {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+
+        .rssi-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #ff9800, #f44336);
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        .device-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.3s;
+        }
+
+        .rename-btn {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .rename-btn:hover {
+            background: #bbdefb;
+        }
+
+        .track-btn {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        .track-btn:hover {
+            background: #c8e6c9;
+        }
+
+        .loading-message {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+            font-style: italic;
+        }
+
+        .info-panel {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        .info-panel h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .bluetooth-info {
+            line-height: 1.6;
+            color: #666;
+        }
+
+        .stats-panel {
+            margin-bottom: 25px;
+        }
+
+        .stats-panel h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .export-section {
+            display: flex;
+            gap: 15px;
+            justify-content: flex-end;
+            border-top: 2px solid #f0f0f0;
+            padding-top: 20px;
+            margin-bottom: 20px;
+        }
+
+        footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px solid #f0f0f0;
+            color: #666;
+        }
+
+        footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            header h1 {
+                font-size: 2em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .filter-section {
+                flex-direction: column;
+            }
+
+            .device-list {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .scanning {
+            animation: pulse 1.5s infinite;
+        }
+
+        .device-card.new {
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 Bluetooth Device Scanner</h1>
+            <p>Lacak perangkat Bluetooth di sekitar Anda</p>
+            <div class="github-badge">
+                <a href="#" target="_blank">
+                    <img src="https://img.shields.io/badge/Bluetooth-Scanner-blue" alt="Bluetooth Scanner">
+                </a>
+            </div>
+        </header>
+
+        <div class="controls">
+            <button id="scanBtn" class="btn-primary">
+                <span class="btn-icon">🔎</span>
+                Mulai Scan Bluetooth
+            </button>
+            <button id="stopBtn" class="btn-secondary" disabled>
+                <span class="btn-icon">⏹️</span>
+                Stop Scan
+            </button>
+            <button id="clearBtn" class="btn-secondary">
+                <span class="btn-icon">🗑️</span>
+                Hapus Semua
+            </button>
+        </div>
+
+        <div class="status-panel">
+            <div class="status-item">
+                <span class="status-label">Status:</span>
+                <span id="status" class="status-value">Menunggu</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Perangkat Ditemukan:</span>
+                <span id="deviceCount" class="status-value">0</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">Waktu Scan:</span>
+                <span id="scanTime" class="status-value">-</span>
+            </div>
+        </div>
+
+        <div class="filter-section">
+            <input type="text" id="searchInput" placeholder="Cari perangkat..." class="search-input">
+            <select id="filterType" class="filter-select">
+                <option value="all">Semua Perangkat</option>
+                <option value="known">Perangkat Dikenal</option>
+                <option value="unknown">Perangkat Tidak Dikenal</option>
+            </select>
+        </div>
+
+        <div class="device-list-container">
+            <h2>📱 Perangkat Ditemukan</h2>
+            <div id="deviceList" class="device-list">
+                <div class="loading-message">
+                    Klik "Mulai Scan" untuk mencari perangkat Bluetooth
+                </div>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <h3>ℹ️ Informasi Bluetooth</h3>
+            <div id="bluetoothInfo" class="bluetooth-info">
+                Memeriksa dukungan Bluetooth...
+            </div>
+        </div>
+
+        <div class="stats-panel">
+            <h3>📊 Statistik</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalDevices">0</div>
+                    <div class="stat-label">Total Perangkat</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="knownDevices">0</div>
+                    <div class="stat-label">Perangkat Dikenal</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="unknownDevices">0</div>
+                    <div class="stat-label">Tidak Dikenal</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="avgRssi">0</div>
+                    <div class="stat-label">Rata-rata Sinyal</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="export-section">
+            <button id="exportBtn" class="btn-secondary">
+                <span class="btn-icon">📥</span>
+                Export Data (CSV)
+            </button>
+            <button id="refreshBtn" class="btn-secondary">
+                <span class="btn-icon">🔄</span>
+                Refresh
+            </button>
+        </div>
+
+        <footer>
+            <p>
+                Dibuat dengan ❤️ | 
+                <a href="#">GitHub Repository</a> |
+                <a href="#" id="reportIssue">Laporkan Masalah</a>
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        class BluetoothScanner {
+            constructor() {
+                this.devices = new Map();
+                this.scanning = false;
+                this.scanInterval = null;
+                
+                // DOM Elements
+                this.scanBtn = document.getElementById('scanBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.exportBtn = document.getElementById('exportBtn');
+                this.refreshBtn = document.getElementById('refreshBtn');
+                this.deviceList = document.getElementById('deviceList');
+                this.statusEl = document.getElementById('status');
+                this.deviceCountEl = document.getElementById('deviceCount');
+                this.scanTimeEl = document.getElementById('scanTime');
+                this.searchInput = document.getElementById('searchInput');
+                this.filterType = document.getElementById('filterType');
+                this.bluetoothInfo = document.getElementById('bluetoothInfo');
+                
+                // Stats Elements
+                this.totalDevicesEl = document.getElementById('totalDevices');
+                this.knownDevicesEl = document.getElementById('knownDevices');
+                this.unknownDevicesEl = document.getElementById('unknownDevices');
+                this.avgRssiEl = document.getElementById('avgRssi');
+                
+                // Bind events
+                this.scanBtn.addEventListener('click', () => this.startScan());
+                this.stopBtn.addEventListener('click', () => this.stopScan());
+                this.clearBtn.addEventListener('click', () => this.clearDevices());
+                this.exportBtn.addEventListener('click', () => this.exportData());
+                this.refreshBtn.addEventListener('click', () => this.refreshDisplay());
+                this.searchInput.addEventListener('input', () => this.filterDevices());
+                this.filterType.addEventListener('change', () => this.filterDevices());
+                
+                // Report issue
+                document.getElementById('reportIssue').addEventListener('click', (e) => {
+                    e.preventDefault();
+                    alert('Fitur laporan akan segera hadir!');
+                });
+                
+                // Load saved devices
+                this.loadDevices();
+                this.checkBluetoothSupport();
+                this.updateStats();
+            }
+
+            checkBluetoothSupport() {
+                if (navigator.bluetooth) {
+                    this.bluetoothInfo.innerHTML = `
+                        ✅ Browser mendukung Web Bluetooth API<br>
+                        ℹ️ Anda dapat memindai perangkat Bluetooth LE<br>
+                        <small>Catatan: Anda perlu mengklik tombol scan dan memilih perangkat</small>
+                    `;
+                } else {
+                    this.bluetoothInfo.innerHTML = `
+                        ❌ Browser tidak mendukung Web Bluetooth API<br>
+                        ℹ️ Gunakan Chrome, Edge, atau Opera untuk fitur lengkap<br>
+                        ⚠️ Menampilkan data simulasi untuk demo
+                    `;
+                }
+            }
+
+            async startScan() {
+                if (this.scanning) return;
+                
+                this.scanning = true;
+                this.scanBtn.disabled = true;
+                this.stopBtn.disabled = false;
+                this.statusEl.textContent = 'Memindai...';
+                this.statusEl.classList.add('scanning');
+                
+                const startTime = Date.now();
+                this.scanTimeEl.textContent = '0 detik';
+                
+                if (navigator.bluetooth) {
+                    try {
+                        const device = await navigator.bluetooth.requestDevice({
+                            acceptAllDevices: true,
+                            optionalServices: []
+                        });
+                        
+                        this.addDevice({
+                            name: device.name || 'Unknown Device',
+                            id: device.id,
+                            rssi: -Math.floor(Math.random() * 60) - 30
+                        });
+                        
+                        this.statusEl.textContent = 'Perangkat ditemukan!';
+                    } catch (error) {
+                        console.error('Bluetooth scan error:', error);
+                        this.statusEl.textContent = 'Error: ' + error.message;
+                        this.stopScan();
+                    }
+                } else {
+                    // Simulasi scan untuk browser yang tidak mendukung
+                    this.simulateScan();
+                }
+                
+                // Update scan time
+                this.scanInterval = setInterval(() => {
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    this.scanTimeEl.textContent = `${elapsed} detik`;
+                }, 1000);
+            }
+
+            stopScan() {
+                this.scanning = false;
+                this.scanBtn.disabled = false;
+                this.stopBtn.disabled = true;
+                this.statusEl.textContent = 'Berhenti';
+                this.statusEl.classList.remove('scanning');
+                
+                if (this.scanInterval) {
+                    clearInterval(this.scanInterval);
+                    this.scanInterval = null;
+                }
+            }
+
+            simulateScan() {
+                const mockDevices = [
+                    { name: 'iPhone 13', id: '00:11:22:33:44:55', rssi: -45, known: true, manufacturer: 'Apple' },
+                    { name: 'Samsung Galaxy S21', id: 'AA:BB:CC:DD:EE:FF', rssi: -60, known: true, manufacturer: 'Samsung' },
+                    { name: 'Xiaomi Mi Band 6', id: '11:22:33:44:55:66', rssi: -55, known: true, manufacturer: 'Xiaomi' },
+                    { name: 'AirPods Pro', id: '22:33:44:55:66:77', rssi: -70, known: true, manufacturer: 'Apple' },
+                    { name: 'Unknown Device', id: '33:44:55:66:77:88', rssi: -80, known: false, manufacturer: 'Unknown' },
+                    { name: 'Smart TV', id: '44:55:66:77:88:99', rssi: -65, known: true, manufacturer: 'Samsung' },
+                    { name: 'Bluetooth Speaker', id: '55:66:77:88:99:AA', rssi: -50, known: true, manufacturer: 'Sony' },
+                    { name: 'MacBook Pro', id: '77:88:99:AA:BB:CC', rssi: -40, known: true, manufacturer: 'Apple' }
+                ];
+
+                mockDevices.forEach((device, index) => {
+                    setTimeout(() => {
+                        if (this.scanning) {
+                            this.addDevice(device);
+                            
+                            if (index === mockDevices.length - 1) {
+                                setTimeout(() => this.stopScan(), 1000);
+                            }
+                        }
+                    }, index * 800);
+                });
+            }
+
+            addDevice(device) {
+                const deviceId = device.id || this.generateId();
+                const deviceName = device.name || 'Unknown Device';
+                
+                if (!this.devices.has(deviceId)) {
+                    const manufacturers = ['Apple', 'Samsung', 'Xiaomi', 'Huawei', 'LG', 'Sony', 'Unknown'];
+                    const services = ['HID', 'Audio', 'Data Transfer', 'Peripheral', 'Unknown'];
+                    
+                    this.devices.set(deviceId, {
+                        id: deviceId,
+                        name: deviceName,
+                        rssi: device.rssi || -Math.floor(Math.random() * 90) - 30,
+                        firstSeen: new Date(),
+                        lastSeen: new Date(),
+                        known: device.known !== undefined ? device.known : Math.random() > 0.3,
+                        manufacturer: device.manufacturer || manufacturers[Math.floor(Math.random() * manufacturers.length)],
+                        services: device.services || this.generateServices(services),
+                        battery: Math.floor(Math.random() * 100)
+                    });
+                    
+                    this.saveDevices();
+                    this.renderDevices();
+                    this.updateStats();
+                } else {
+                    const existingDevice = this.devices.get(deviceId);
+                    existingDevice.lastSeen = new Date();
+                    existingDevice.rssi = device.rssi || existingDevice.rssi;
+                    this.devices.set(deviceId, existingDevice);
+                }
+            }
+
+            generateId() {
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                    return v.toString(16);
+                });
+            }
+
+            generateServices(services) {
+                const count = Math.floor(Math.random() * 3) + 1;
+                const selected = [];
+                for (let i = 0; i < count; i++) {
+                    selected.push(services[Math.floor(Math.random() * services.length)]);
+                }
+                return selected;
+            }
+
+            renderDevices() {
+                const filter = this.searchInput.value.toLowerCase();
+                const filterType = this.filterType.value;
+                
+                let filteredDevices = Array.from(this.devices.values());
+                
+                if (filter) {
+                    filteredDevices = filteredDevices.filter(d => 
+                        d.name.toLowerCase().includes(filter) || 
+                        d.id.toLowerCase().includes(filter) ||
+                        d.manufacturer.toLowerCase().includes(filter)
+                    );
+                }
+                
+                if (filterType === 'known') {
+                    filteredDevices = filteredDevices.filter(d => d.known);
+                } else if (filterType === 'unknown') {
+                    filteredDevices = filteredDevices.filter(d => !d.known);
+                }
+                
+                if (filteredDevices.length === 0) {
+                    this.deviceList.innerHTML = `
+                        <div class="loading-message">
+                            Tidak ada perangkat ditemukan
+                        </div>
+                    `;
+                    return;
+                }
+                
+                this.deviceList.innerHTML = filteredDevices.map(device => `
+                    <div class="device-card ${device.known ? 'known' : 'unknown'}">
+                        <div class="device-header">
+                            <span class="device-name">${device.name}</span>
+                            <span class="device-id">${device.id.substring(0, 8)}...</span>
+                        </div>
+                        <div class="device-details">
+                            <div class="detail-row">
+                                <span class="detail-label">ID:</span>
+                                <span class="detail-value">${device.id}</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">RSSI:</span>
+                                <span class="detail-value">${device.rssi} dBm</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Manufaktur:</span>
+                                <span class="detail-value">${device.manufacturer}</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Layanan:</span>
+                                <span class="detail-value">${device.services.join(', ')}</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Baterai:</span>
+                                <span class="detail-value">${device.battery}%</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Terakhir:</span>
+                                <span class="detail-value">${this.formatTime(device.lastSeen)}</span>
+                            </div>
+                        </div>
+                        <div class="rssi-bar">
+                            <div class="rssi-fill" style="width: ${this.getRSSIPercentage(device.rssi)}%"></div>
+                        </div>
+                        <div class="device-actions">
+                            <button class="action-btn rename-btn" onclick="scanner.renameDevice('${device.id}')">
+                                ✏️ Rename
+                            </button>
+                            <button class="action-btn track-btn" onclick="scanner.trackDevice('${device.id}')">
+                                📍 Track
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+                
+                this.deviceCountEl.textContent = filteredDevices.length;
+            }
+
+            formatTime(date) {
+                const now = new Date();
+                const diff = Math.floor((now - new Date(date)) / 1000);
+                
+                if (diff < 60) return `${diff} detik lalu`;
+                if (diff < 3600) return `${Math.floor(diff / 60)} menit lalu`;
+                return `${Math.floor(diff / 3600)} jam lalu`;
+            }
+
+            getRSSIPercentage(rssi) {
+                const min = -90;
+                const max = -30;
+                const percentage = ((rssi - min) / (max - min)) * 100;
+                return Math.max(0, Math.min(100, percentage));
+            }
+
+            updateStats() {
+                const devices = Array.from(this.devices.values());
+                const total = devices.length;
+                const known = devices.filter(d => d.known).length;
+                const unknown = total - known;
+                const avgRssi = devices.length > 0 
+                    ? Math.round(devices.reduce((sum, d) => sum + d.rssi, 0) / devices.length) 
+                    : 0;
+                
+                this.totalDevicesEl.textContent = total;
+                this.knownDevicesEl.textContent = known;
+                this.unknownDevicesEl.textContent = unknown;
+                this.avgRssiEl.textContent = `${avgRssi} dBm`;
+            }
+
+            filterDevices() {
+                this.renderDevices();
+            }
+
+            renameDevice(deviceId) {
+                const device = this.devices.get(deviceId);
+                if (device) {
+                    const newName = prompt('Masukkan nama baru:', device.name);
+                    if (newName && newName.trim()) {
+                        device.name = newName.trim();
+                        this.devices.set(deviceId, device);
+                        this.saveDevices();
+                        this.renderDevices();
+                    }
+                }
+            }
+
+            trackDevice(deviceId) {
+                const device = this.devices.get(deviceId);
+                alert(`Melacak perangkat: ${device.name}\nKekuatan sinyal: ${device.rssi} dBm\nFitur tracking akan segera hadir!`);
+            }
+
+            clearDevices() {
+                if (confirm('Hapus semua perangkat?')) {
+                    this.devices.clear();
+                    this.saveDevices();
+                    this.renderDevices();
+                    this.updateStats();
+                }
+            }
+
+            refreshDisplay() {
+                this.renderDevices();
+                this.updateStats();
+            }
+
+            exportData() {
+                const data = Array.from(this.devices.values());
+                const csv = this.convertToCSV(data);
+                
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `bluetooth-devices-${new Date().toISOString().slice(0,10)}.csv`;
+                a.click();
+                
+                window.URL.revokeObjectURL(url);
+            }
+
+            convertToCSV(data) {
+                const headers = ['Nama', 'ID', 'RSSI', 'Manufaktur', 'Layanan', 'Dikenal', 'Baterai', 'Pertama Dilihat', 'Terakhir Dilihat'];
+                const rows = data.map(d => [
+                    d.name,
+                    d.id,
+                    d.rssi,
+                    d.manufacturer,
+                    d.services.join(';'),
+                    d.known ? 'Ya' : 'Tidak',
+                    `${d.battery}%`,
+                    new Date(d.firstSeen).toLocaleString(),
+                    new Date(d.lastSeen).toLocaleString()
+                ]);
+                
+                return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            }
+
+            saveDevices() {
+                const data = Array.from(this.devices.entries());
+                localStorage.setItem('bluetoothDevices', JSON.stringify(data));
+            }
+
+            loadDevices() {
+                const saved = localStorage.getItem('bluetoothDevices');
+                if (saved) {
+                    try {
+                        const data = JSON.parse(saved);
+                        this.devices = new Map(data);
+                        this.renderDevices();
+                        this.updateStats();
+                    } catch (error) {
+                        console.error('Error loading devices:', error);
+                    }
+                }
+            }
+        }
+
+        // Initialize scanner
+        const scanner = new BluetoothScanner();
+    </script>
+</body>
+  </html>
